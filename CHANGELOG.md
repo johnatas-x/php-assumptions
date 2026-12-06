@@ -1,6 +1,14 @@
 # CHANGELOG
 List of changes since the very first version :)
 
+## 1.0.0 - unreleased
+First release of the maintained fork, published as `johnatas-x/php-assumptions` (replaces `rskuipers/php-assumptions`).
+- Add an `--extensions` option to analyse other file extensions than `php` (e.g. `php,module,inc,install,theme` for Drupal)
+- Ignore excluded paths that don't exist instead of crashing
+- Report a missing target path instead of crashing
+- Require PHP 8.1+, support PHPUnit 10 to 12
+- GitHub Actions CI on PHP 8.1 to 8.6
+
 ## 0.9.1 - 2025-03-22
 - Support nikic/php-parser:5.4
 - Update to PHPUnit 11

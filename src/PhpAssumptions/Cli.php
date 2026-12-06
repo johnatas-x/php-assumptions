@@ -11,7 +11,7 @@ use PhpParser\ParserFactory;
 
 class Cli
 {
-    const VERSION = '0.9.1';
+    const VERSION = '1.0.0';
 
     /**
      * @var CLImate
@@ -22,6 +22,11 @@ class Cli
      * @var \PhpParser\Parser
      */
     private $parser;
+
+    /**
+     * @var string[]
+     */
+    private $extensions = ['php'];
 
     private function createParser()
     {
@@ -49,6 +54,12 @@ class Cli
                     'longPrefix' => 'exclude',
                     'description' => 'List of files/directories (separate by ",") to exclude from the analyse',
                     'defaultValue' => ''
+                ],
+                'extensions' => [
+                    'prefix' => 'x',
+                    'longPrefix' => 'extensions',
+                    'description' => 'List of file extensions (separate by ",") to analyse',
+                    'defaultValue' => 'php',
                 ],
                 'output' => [
                     'prefix' => 'o',
@@ -91,6 +102,16 @@ class Cli
             $this->cli->error('Missing target path')->br();
             $this->cli->usage($args);
             return 100;
+        }
+
+        if (!file_exists($target)) {
+            $this->cli->error(sprintf('Target path "%s" does not exist', $target))->br();
+            return 100;
+        }
+
+        $extensions = array_filter(array_map('trim', explode(',', (string) $this->cli->arguments->get('extensions'))));
+        if ($extensions !== []) {
+            $this->extensions = $extensions;
         }
 
         switch ($this->cli->arguments->get('format')) {
@@ -154,10 +175,14 @@ class Cli
         $paths = [];
         if (is_file($fromPath)) {
             $paths[] = $fromPath;
-        } else {
+        } elseif (is_dir($fromPath)) {
+            $pattern = sprintf(
+                '/^.+\.(%s)$/i',
+                implode('|', array_map(static fn (string $extension): string => preg_quote($extension, '/'), $this->extensions))
+            );
             $directory = new \RecursiveDirectoryIterator($fromPath);
             $iterator = new \RecursiveIteratorIterator($directory);
-            $regex = new \RegexIterator($iterator, '/^.+\.php$/i', \RecursiveRegexIterator::GET_MATCH);
+            $regex = new \RegexIterator($iterator, $pattern, \RecursiveRegexIterator::GET_MATCH);
 
             foreach ($regex as $file) {
                 $paths[] = $file[0];

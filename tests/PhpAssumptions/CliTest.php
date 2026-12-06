@@ -53,6 +53,7 @@ class CliTest extends TestCase
         $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
         $this->argumentManager->get('path')->shouldBeCalled()->willReturn($path);
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn('');
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         $this->climate->table([
             [
@@ -77,6 +78,7 @@ class CliTest extends TestCase
         $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
         $this->argumentManager->get('path')->shouldBeCalled()->willReturn(FIXTURES_DIR);
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn('');
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         // Assert that all files show up in the table
         $this->climate->table(Argument::that(function ($table) use ($files) {
@@ -104,6 +106,7 @@ class CliTest extends TestCase
         $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
         $this->argumentManager->get('path')->shouldBeCalled()->willReturn($path);
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn(fixture('MyClass.php'));
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         $this->climate->table()->shouldNotBeCalled();
         $this->climate->out('0 out of 0 boolean expressions are assumptions (0%)')->shouldBeCalled();
@@ -124,6 +127,7 @@ class CliTest extends TestCase
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn(
             fixture('MyOtherClass.php') . ',' . fixture('Example.php')
         );
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         $this->climate->table([
             [
@@ -146,6 +150,7 @@ class CliTest extends TestCase
         $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
         $this->argumentManager->get('path')->shouldBeCalled()->willReturn(FIXTURES_DIR);
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn(fixture(''));
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         // Assert that all files show up in the table
         $this->climate->table()->shouldNotBeCalled();
@@ -168,11 +173,67 @@ class CliTest extends TestCase
         $this->argumentManager->get('path')->shouldBeCalled()->willReturn($path);
         $this->argumentManager->get('output')->shouldBeCalled()->willReturn($output);
         $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn('');
+        $this->argumentManager->get('extensions')->willReturn('php');
 
         $this->climate->out('Written 1 assumption(s) to file ' . $output)->shouldBeCalled();
 
         $this->cli->handle(['phpa', $path]);
         $this->assertTrue(is_file($output));
+    }
+
+    #[Test]
+    public function itShouldIgnoreMissingExcludePath()
+    {
+        $this->itShouldShowAuthor();
+
+        $this->argumentManager->defined('version')->shouldBeCalled()->willReturn(false);
+        $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
+        $this->argumentManager->get('path')->shouldBeCalled()->willReturn(FIXTURES_DIR);
+        $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn(fixture('does-not-exist'));
+        $this->argumentManager->get('extensions')->willReturn('php');
+
+        $this->climate->table(Argument::type('array'))->shouldBeCalled()->willReturn($this->climate);
+        $this->climate->out(Argument::containingString('boolean expressions are assumptions'))->shouldBeCalled();
+
+        $this->assertSame(110, $this->cli->handle(['phpa', FIXTURES_DIR]));
+    }
+
+    #[Test]
+    public function itShouldAnalyseConfiguredExtensions()
+    {
+        $this->itShouldShowAuthor();
+
+        $path = fixture('extensions');
+
+        $this->argumentManager->defined('version')->shouldBeCalled()->willReturn(false);
+        $this->argumentManager->get('format')->shouldBeCalled()->willReturn('pretty');
+        $this->argumentManager->get('path')->shouldBeCalled()->willReturn($path);
+        $this->argumentManager->get('exclude')->shouldBeCalled()->willReturn('');
+        $this->argumentManager->get('extensions')->willReturn('php, module');
+
+        $this->climate->table([
+            [
+                'file' => $path . DIRECTORY_SEPARATOR . 'hooks.module',
+                'line' => 5,
+                'message' => 'if ($node !== null) {',
+            ]
+        ])->shouldBeCalled()->willReturn($this->climate);
+        $this->climate->out('1 out of 1 boolean expressions are assumptions (100%)')->shouldBeCalled();
+
+        $this->assertSame(110, $this->cli->handle(['phpa', $path]));
+    }
+
+    #[Test]
+    public function itShouldFailOnMissingTarget()
+    {
+        $this->itShouldShowAuthor();
+
+        $this->argumentManager->defined('version')->shouldBeCalled()->willReturn(false);
+        $this->argumentManager->get('path')->shouldBeCalled()->willReturn(fixture('does-not-exist'));
+
+        $this->climate->error(Argument::containingString('does not exist'))->shouldBeCalled()->willReturn($this->climate);
+
+        $this->assertSame(100, $this->cli->handle(['phpa', fixture('does-not-exist')]));
     }
 
     #[Test]
